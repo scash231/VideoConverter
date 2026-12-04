@@ -14,8 +14,8 @@ namespace VideoConverterUI.Controls;
 /// a capsule track with a thumb under the chosen segment. Under Liquid the thumb lifts into a clear lens (surface
 /// <c>SegmentLens</c>) when pressed or when the choice changes, slides, follows a drag, and settles back into the thumb
 /// only once it has arrived. Its Child is the panel of RadioButtons (usually a one-row UniformGrid, style
-/// <c>GlassSegmentItem</c>); the buttons stay the controls: a tap is their own click, a drag ends in IsChecked plus a
-/// Click event on the button it lands on. Sits on a surface (the Editor's inspector glass), so the track is a plain fill.
+/// <c>GlassSegmentItem</c>). Under Liquid the control takes the mouse itself: a tap or a drag ends in IsChecked plus a
+/// Click event on the chosen button; without Liquid the buttons click as usual. Sits on a surface (the Editor's inspector glass), so the track is a plain fill.
 /// </summary>
 public sealed class GlassSegmentedControl : Border
 {
@@ -23,7 +23,7 @@ public sealed class GlassSegmentedControl : Border
     private static readonly Spring SlideTravel = GlassSwitch.SettleSpring;
     private static readonly Spring LiftDrag = new(0.2618, 0.921);
     private static readonly Spring LiftRest = new(0.2417, 0.919);
-    private const double FollowRange = 40;
+    private const double CatchUp = 12;  // this close to the pointer, the thumb stops easing and stays under it
     private const double Inset = 2;
     // glisse's lens is 24 px wider and 16 px taller than the main window's 28 px thumb: kept as shares of the thumb.
     private const double LensGrowX = 24.0 / 28, LensGrowY = 16.0 / 28;
@@ -56,7 +56,7 @@ public sealed class GlassSegmentedControl : Border
     };
     private Panel? _items;
 
-    private bool _pressed, _moved;
+    private bool _pressed, _moved, _caught;
     private double _downX, _anchorX;
 
     public GlassSegmentedControl()
@@ -229,7 +229,11 @@ public sealed class GlassSegmentedControl : Border
     }
 
     // ═══ Pressing and dragging (under Liquid) ═══
-    // The press captures the mouse here; the button under it takes it over for its own click, and gives it back for a drag.
+    // The control takes the press itself (the buttons stay the controls for the keyboard): a tap chooses the segment it
+    // ends on, a drag the one the thumb is let go over. Once the thumb has caught up with the pointer it stays under it.
+
+    /// <summary>Past the ends the thumb gives only a little: an eighth of the pull.</summary>
+    private double Rubber(double x) => x < 0 ? x / 8 : x > MaxX ? MaxX + (x - MaxX) / 8 : x;
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
@@ -237,8 +241,10 @@ public sealed class GlassSegmentedControl : Border
         double downX = e.GetPosition(_bed).X - Inset;
         int index = Math.Clamp((int)(downX / Slot), 0, Count - 1);
         if (ButtonAt(index) is not { IsEnabled: true }) return;
+        e.Handled = true;  // no press for the button: the tap is chosen here, on release
         _pressed = true;
         _moved = false;
+        _caught = false;
         _downX = downX;
         _anchorX = index * Slot;
         TakeOver();
@@ -251,31 +257,38 @@ public sealed class GlassSegmentedControl : Border
     {
         if (!_pressed) return;
         double dx = e.GetPosition(_bed).X - Inset - _downX;
-        if (!_moved && Math.Abs(dx) <= 6) return;
-        if (!_moved)
+        if (!_moved && Math.Abs(dx) <= 4) return;
+        _moved = true;
+        double goal = Rubber(_anchorX + dx);
+        double now = (double)GetValue(PillXProperty);
+        // Resting under the pressed segment already (no trip to make): straight onto the pointer.
+        if (!_caught && Math.Abs(now - _anchorX) < 1) _caught = true;
+        if (_caught || Math.Abs(goal - now) <= CatchUp)
         {
-            _moved = true;
-            CaptureMouse();  // from the button: no click for it
+            // Under the pointer, frame for frame.
+            _caught = true;
+            BeginAnimation(PillXProperty, null);
+            SetValue(PillXProperty, goal);
+            return;
         }
-        double goal = Math.Clamp(_anchorX + dx, 0, MaxX);
-        bool close = Math.Abs(goal - (double)GetValue(PillXProperty)) <= FollowRange;
-        Liquid.To(this, PillXProperty, goal, close ? SlideDrag : SlideTravel, min: 0, max: MaxX);
+        Liquid.To(this, PillXProperty, goal, SlideDrag);  // still on its way to the pressed segment: catch up quickly
     }
 
     private void OnUp(object sender, MouseButtonEventArgs e)
     {
         if (!_pressed) return;
         _pressed = false;
-        if (!_moved)
-        {
-            // A tap: the button's own click chooses (or doesn't, if it ends elsewhere); settle once it has.
-            if (IsMouseCaptured) ReleaseMouseCapture();
-            Dispatcher.BeginInvoke(new Action(Settle), System.Windows.Threading.DispatcherPriority.Input);
-            return;
-        }
         e.Handled = true;
-        double landed = Math.Clamp(_anchorX + (e.GetPosition(_bed).X - Inset - _downX), 0, MaxX);
-        int index = Math.Clamp((int)Math.Round(landed / Slot), 0, Count - 1);
+        var at = e.GetPosition(_bed);
+        int index;
+        if (_moved)
+            index = Math.Clamp((int)Math.Round(Math.Clamp(_anchorX + (at.X - Inset - _downX), 0, MaxX) / Slot), 0, Count - 1);
+        else
+        {
+            // A tap counts if it ends on (or near) the track.
+            bool near = at.Y >= -24 && at.Y <= _bed.ActualHeight + 24 && at.X >= -24 && at.X <= _bed.ActualWidth + 24;
+            index = near ? (int)Math.Round(_anchorX / Slot) : CheckedIndex;
+        }
         ReleaseMouseCapture();
         if (index != CheckedIndex && ButtonAt(index) is { IsEnabled: true } rb)
         {
@@ -288,8 +301,6 @@ public sealed class GlassSegmentedControl : Border
     private void OnCaptureLost(object sender, MouseEventArgs e)
     {
         if (!_pressed) return;
-        // Handing over between the track and its buttons isn't the end of the press.
-        if (Mouse.Captured is DependencyObject now && (ReferenceEquals(now, this) || IsAncestorOf(now))) return;
         _pressed = false;
         Settle();
     }

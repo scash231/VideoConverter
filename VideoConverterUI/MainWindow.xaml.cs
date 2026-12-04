@@ -568,7 +568,8 @@ public partial class MainWindow : Window
     private static readonly Spring PillSlideTravel = Controls.GlassSwitch.SettleSpring;
     private static readonly Spring PillLiftDrag = new(0.2618, 0.921);
     private static readonly Spring PillLiftRest = new(0.2417, 0.919);
-    private const double PillFollowRange = 40;  // further than this from the pointer, the thumb travels instead of following
+    private const double PillCatchUp = 12;  // this close to the pointer, the thumb stops easing and stays under it
+    private bool _pillCaught;
 
     private static readonly DependencyProperty PillXProperty = DependencyProperty.Register("PillX", typeof(double), typeof(MainWindow),
         new PropertyMetadata(0.0, (d, _) => ((MainWindow)d).PaintPill()));
@@ -654,6 +655,7 @@ public partial class MainWindow : Window
             double colW = RbUpload.ActualWidth;
             _pillPressed = true;
             _pillMoved = false;
+            _pillCaught = false;
             _pillDownX = e.GetPosition(grid).X;
             _pillAnchorX = _pillDownX < colW ? 0 : colW;
             TakeOverPill();
@@ -684,9 +686,20 @@ public partial class MainWindow : Window
                 _pillMoved = true;
                 ((UIElement)sender).CaptureMouse();
             }
-            double goal = Math.Clamp(_pillAnchorX + dx, 0, slot);
-            bool close = Math.Abs(goal - (double)GetValue(PillXProperty)) <= PillFollowRange;
-            Liquid.To(this, PillXProperty, goal, close ? PillSlideDrag : PillSlideTravel, min: 0, max: slot);
+            double pull = _pillAnchorX + dx;
+            double goal = pull < 0 ? pull / 8 : pull > slot ? slot + (pull - slot) / 8 : pull;  // a little give past the ends
+            double at = (double)GetValue(PillXProperty);
+            // Resting under the pressed side already (no trip to make): straight onto the pointer.
+            if (!_pillCaught && Math.Abs(at - _pillAnchorX) < 1) _pillCaught = true;
+            if (_pillCaught || Math.Abs(goal - at) <= PillCatchUp)
+            {
+                // Under the pointer, frame for frame.
+                _pillCaught = true;
+                BeginAnimation(PillXProperty, null);
+                SetValue(PillXProperty, goal);
+                return;
+            }
+            Liquid.To(this, PillXProperty, goal, PillSlideDrag);  // still on its way to the pressed side: catch up quickly
             return;
         }
         if (_isUploadDisabledForYtMusic || !_pillDragPending) return;

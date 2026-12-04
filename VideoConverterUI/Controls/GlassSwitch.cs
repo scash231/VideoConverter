@@ -311,7 +311,9 @@ public sealed class GlassSwitch : Grid
         _moved = true;
         _dragValue = _dragFrom + dx / Travel;
         double overshoot = _dragValue < 0 ? _dragValue : _dragValue > 1 ? _dragValue - 1 : 0;
-        Liquid.To(this, PositionProperty, Math.Clamp(_dragValue, 0, 1) + overshoot / 22, TravelSpring);
+        // Under the pointer, frame for frame (the thumb starts under it, so there is nothing to catch up).
+        BeginAnimation(PositionProperty, null);
+        SetValue(PositionProperty, Math.Clamp(_dragValue, 0, 1) + overshoot / 22);
         Liquid.To(this, ColorProperty, _dragValue > 0.5 ? 1 : 0, TravelSpring);
     }
 
