@@ -167,6 +167,8 @@ public sealed class GlassSegmentedControl : Border
         double tw = _thumb.ActualWidth, th = _thumb.ActualHeight;
         double gx = th * LensGrowX * lift, gy = th * LensGrowY * lift;
         double left = Inset + x - gx / 2, top = Inset - gy / 2, w = tw + gx, hgt = th + gy;
+        // The lens stays within the track's ends (it is wider than the thumb): no overhang at the first or last segment.
+        left = Math.Clamp(left, 0, Math.Max(0, ActualWidth - w));
         _lens.Width = w;
         _lens.Height = hgt;
         Canvas.SetLeft(_lens, left);
@@ -232,8 +234,8 @@ public sealed class GlassSegmentedControl : Border
     // The control takes the press itself (the buttons stay the controls for the keyboard): a tap chooses the segment it
     // ends on, a drag the one the thumb is let go over. Once the thumb has caught up with the pointer it stays under it.
 
-    /// <summary>Past the ends the thumb gives only a little: an eighth of the pull.</summary>
-    private double Rubber(double x) => x < 0 ? x / 8 : x > MaxX ? MaxX + (x - MaxX) / 8 : x;
+    /// <summary>The thumb stops at the ends: no give past them.</summary>
+    private double ClampX(double x) => Math.Clamp(x, 0, MaxX);
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
@@ -259,7 +261,7 @@ public sealed class GlassSegmentedControl : Border
         double dx = e.GetPosition(_bed).X - Inset - _downX;
         if (!_moved && Math.Abs(dx) <= 4) return;
         _moved = true;
-        double goal = Rubber(_anchorX + dx);
+        double goal = ClampX(_anchorX + dx);
         double now = (double)GetValue(PillXProperty);
         // Resting under the pressed segment already (no trip to make): straight onto the pointer.
         if (!_caught && Math.Abs(now - _anchorX) < 1) _caught = true;

@@ -596,7 +596,8 @@ public static class GlassTuning
                 ShadowDepth = 2,
                 ShadowOpacity = 0.12,
             }),
-        // glisse's segmented control lens: clear, so the labels stay sharp, bent only in a narrow band at the rim.
+        // glisse's segmented control lens: clear, so the labels stay sharp in the middle, bent in a band at the rim (a
+        // touch wider and stronger than glisse's, which barely showed on the small editor tracks).
         [GlassSurfaces.SegmentLens] = new("Segmented control thumb (main window Upload / Download, Editor) while it is held or moving",
             () => new GlassParams
             {
@@ -606,10 +607,10 @@ public static class GlassTuning
                 Frost = 0,
                 Inset = 12,
                 Reflection = 0,
-                LensStrength = 0.285,
-                LensDepth = 0.06,
+                LensStrength = 0.36,
+                LensDepth = 0.09,
                 LensDome = 0.02,
-                LensDispersion = 0.1,
+                LensDispersion = 0.15,
                 LensBlur = 1,
                 BackdropBlur = 0,
                 TintAlpha = 0x0E,
@@ -626,10 +627,10 @@ public static class GlassTuning
                 Frost = 0,
                 Inset = 12,
                 Reflection = 0,
-                LensStrength = 0.285,
-                LensDepth = 0.06,
+                LensStrength = 0.36,
+                LensDepth = 0.09,
                 LensDome = 0.02,
-                LensDispersion = 0.1,
+                LensDispersion = 0.15,
                 LensBlur = 1,
                 BackdropBlur = 0,
                 TintAlpha = 0x18,

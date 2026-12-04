@@ -1519,7 +1519,13 @@ public class LiquidGlassPanel : Grid
         }
     }
 
-    private void OnLayoutUpdated(object? sender, EventArgs e) => ArmAlign();
+    private void OnLayoutUpdated(object? sender, EventArgs e)
+    {
+        // Aim now, after this layout pass and before the frame is drawn: waiting for the next Rendering left a panel
+        // moved by layout (Canvas.Left, a margin) showing where it had been a frame earlier (the segment lens ghosted).
+        UpdateViewbox();
+        ArmAlign();
+    }
     private void OnWindowMoved(object? sender, EventArgs e) => ArmAlign();
 
     private void OnTrackedVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)

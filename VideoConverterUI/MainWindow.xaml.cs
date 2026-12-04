@@ -599,7 +599,10 @@ public partial class MainWindow : Window
         var origin = ((UIElement)SegmentIndicator.Parent).TranslatePoint(new Point(0, 0), SegmentLensLayer);
         SegmentLens.Width = width;
         SegmentLens.Height = height;
-        Canvas.SetLeft(SegmentLens, origin.X + x - 12 * lift);
+        // The lens stays within the track's ends (it is wider than the thumb): no overhang over either side.
+        var track = SegmentTrack.TranslatePoint(new Point(0, 0), SegmentLensLayer);
+        double lensLeft = Math.Clamp(origin.X + x - 12 * lift, track.X, Math.Max(track.X, track.X + SegmentTrack.ActualWidth - width));
+        Canvas.SetLeft(SegmentLens, lensLeft);
         Canvas.SetTop(SegmentLens, origin.Y - 8 * lift);
         SegmentLens.Opacity = Math.Clamp(lift / 0.25, 0, 1);
         SegmentLens.Visibility = Visibility.Visible;
@@ -687,7 +690,7 @@ public partial class MainWindow : Window
                 ((UIElement)sender).CaptureMouse();
             }
             double pull = _pillAnchorX + dx;
-            double goal = pull < 0 ? pull / 8 : pull > slot ? slot + (pull - slot) / 8 : pull;  // a little give past the ends
+            double goal = Math.Clamp(pull, 0, slot);  // stops at the ends: no give past them
             double at = (double)GetValue(PillXProperty);
             // Resting under the pressed side already (no trip to make): straight onto the pointer.
             if (!_pillCaught && Math.Abs(at - _pillAnchorX) < 1) _pillCaught = true;
