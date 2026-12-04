@@ -587,7 +587,7 @@ public partial class MainWindow : Window
         double x = (double)GetValue(PillXProperty), raw = (double)GetValue(PillLiftProperty);
         double lift = Math.Clamp(raw, 0, 1);
         SegmentTranslateX.X = x;
-        SegmentIndicator.Opacity = 1 - Math.Clamp(lift / 0.5, 0, 1);
+        SegmentIndicator.Opacity = 1 - lift;  // over the whole lift: a quicker fade read as a blink
 
         if (lift <= 0.01)
         {
@@ -599,10 +599,7 @@ public partial class MainWindow : Window
         var origin = ((UIElement)SegmentIndicator.Parent).TranslatePoint(new Point(0, 0), SegmentLensLayer);
         SegmentLens.Width = width;
         SegmentLens.Height = height;
-        // The lens stays within the track's ends (it is wider than the thumb): no overhang over either side.
-        var track = SegmentTrack.TranslatePoint(new Point(0, 0), SegmentLensLayer);
-        double lensLeft = Math.Clamp(origin.X + x - 12 * lift, track.X, Math.Max(track.X, track.X + SegmentTrack.ActualWidth - width));
-        Canvas.SetLeft(SegmentLens, lensLeft);
+        Canvas.SetLeft(SegmentLens, origin.X + x - 12 * lift);
         Canvas.SetTop(SegmentLens, origin.Y - 8 * lift);
         SegmentLens.Opacity = Math.Clamp(lift / 0.25, 0, 1);
         SegmentLens.Visibility = Visibility.Visible;

@@ -24,6 +24,7 @@ public sealed class GlassSegmentedControl : Border
     private static readonly Spring LiftDrag = new(0.2618, 0.921);
     private static readonly Spring LiftRest = new(0.2417, 0.919);
     private const double CatchUp = 12;  // this close to the pointer, the thumb stops easing and stays under it
+    private const double HoleFrom = 0.25;  // lift from which the labels under the lens are cut away (the lens is opaque)
     private const double Inset = 2;
     // glisse's lens is 24 px wider and 16 px taller than the main window's 28 px thumb: kept as shares of the thumb.
     private const double LensGrowX = 24.0 / 28, LensGrowY = 16.0 / 28;
@@ -40,8 +41,8 @@ public sealed class GlassSegmentedControl : Border
     public Brush? TrackBrush { get => (Brush?)GetValue(TrackBrushProperty); set => SetValue(TrackBrushProperty, value); }
 
     private readonly Grid _root = new();
-    private readonly Grid _bedHost = new();  // clipped around the lens while it is up, so the track isn't shown twice
-    private readonly Grid _bed = new();      // what the lens shows: fill, thumb, labels
+    private readonly Grid _bedHost = new();  // clipped around the lens while it is opaque, so the labels aren't shown twice
+    private readonly Grid _bed = new();      // what the lens shows: the labels
     private readonly Border _fill = new();
     private readonly Border _thumb = new() { HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
     private readonly TranslateTransform _thumbMove = new();
@@ -67,8 +68,10 @@ public sealed class GlassSegmentedControl : Border
         _thumb.RenderTransform = _thumbMove;
         _lens.BackdropSource = _bed;
 
-        _bed.Children.Add(_fill);
-        _bed.Children.Add(_thumb);
+        // The fill and the thumb lie under the labels but outside what the lens shows: through the clear lens they are
+        // the real ones, so the thumb fading out and back in isn't drawn twice (that glowed) and the fill isn't doubled.
+        _root.Children.Add(_fill);
+        _root.Children.Add(_thumb);
         _bedHost.Children.Add(_bed);
         _root.Children.Add(_bedHost);
         _lensLayer.Children.Add(_lens);
@@ -156,7 +159,7 @@ public sealed class GlassSegmentedControl : Border
         _thumbMove.X = x;
         bool dim = !IsEnabled || !(ButtonAt(CheckedIndex)?.IsEnabled ?? true);
         double rest = dim ? 0.4 : 1;
-        _thumb.Opacity = rest * (1 - Math.Clamp(lift / 0.5, 0, 1));
+        _thumb.Opacity = rest * (1 - lift);  // over the whole lift: a quicker fade read as a blink
 
         if (lift <= 0.01 || _thumb.ActualHeight <= 0)
         {
@@ -167,8 +170,6 @@ public sealed class GlassSegmentedControl : Border
         double tw = _thumb.ActualWidth, th = _thumb.ActualHeight;
         double gx = th * LensGrowX * lift, gy = th * LensGrowY * lift;
         double left = Inset + x - gx / 2, top = Inset - gy / 2, w = tw + gx, hgt = th + gy;
-        // The lens stays within the track's ends (it is wider than the thumb): no overhang at the first or last segment.
-        left = Math.Clamp(left, 0, Math.Max(0, ActualWidth - w));
         _lens.Width = w;
         _lens.Height = hgt;
         Canvas.SetLeft(_lens, left);
@@ -176,7 +177,13 @@ public sealed class GlassSegmentedControl : Border
         _lens.Opacity = Math.Clamp(lift / 0.25, 0, 1);
         _lens.Visibility = Visibility.Visible;
 
-        // The real track makes way under the lens, which shows it itself (the fill is see-through: twice would darken it).
+        // The real labels make way under the lens, which shows them bent at its rim, but only once the lens is opaque:
+        // a hole under a half-faded lens flashed dark.
+        if (lift < HoleFrom)
+        {
+            _bedHost.Clip = null;
+            return;
+        }
         _bedHost.Clip = new CombinedGeometry(GeometryCombineMode.Exclude,
             new RectangleGeometry(new Rect(-1, -1, ActualWidth + 2, ActualHeight + 2)),
             new RectangleGeometry(new Rect(left, top, w, hgt), hgt / 2, hgt / 2));
