@@ -159,7 +159,7 @@ public sealed class GlassSegmentedControl : Border
         _thumbMove.X = x;
         bool dim = !IsEnabled || !(ButtonAt(CheckedIndex)?.IsEnabled ?? true);
         double rest = dim ? 0.4 : 1;
-        _thumb.Opacity = rest * (1 - lift);  // over the whole lift: a quicker fade read as a blink
+        _thumb.Opacity = rest * (1 - Math.Clamp(lift / 0.5, 0, 1));  // the lens shrinks back into the thumb
 
         if (lift <= 0.01 || _thumb.ActualHeight <= 0)
         {

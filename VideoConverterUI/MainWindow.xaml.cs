@@ -587,7 +587,7 @@ public partial class MainWindow : Window
         double x = (double)GetValue(PillXProperty), raw = (double)GetValue(PillLiftProperty);
         double lift = Math.Clamp(raw, 0, 1);
         SegmentTranslateX.X = x;
-        SegmentIndicator.Opacity = 1 - lift;  // over the whole lift: a quicker fade read as a blink
+        SegmentIndicator.Opacity = 1 - Math.Clamp(lift / 0.5, 0, 1);
 
         if (lift <= 0.01)
         {
