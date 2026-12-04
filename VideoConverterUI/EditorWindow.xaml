@@ -18,28 +18,22 @@
             <ResourceDictionary Source="Assets/FormStyles.xaml"/>
         </ResourceDictionary.MergedDictionaries>
 
-        <!-- ══════ Inspector tabs (icon segments); the chosen one is an accent tile, like a Settings sidebar item ══════ -->
+        <!-- ══════ Inspector tabs: icon segments of a GlassSegmentedControl (its thumb and lens mark the chosen one) ══════ -->
         <Style x:Key="InspectorTab" TargetType="RadioButton">
             <Setter Property="GroupName" Value="InspectorTabs"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSec}"/>
-            <Setter Property="Height" Value="30"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Height" Value="28"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="8" Background="Transparent" Margin="1,0" SnapsToDevicePixels="True">
+                        <Border Background="Transparent">
                             <ui:SymbolIcon x:Name="Glyph" Symbol="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="14"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Tint0D}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                            </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextOnMedia}"/>
                                 <Setter TargetName="Glyph" Property="Filled" Value="True"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -289,7 +283,7 @@
                             </Grid.RowDefinitions>
 
                             <!-- Segmented tab header -->
-                            <Border Grid.Row="0" Style="{StaticResource GlassSegmentTrack}" CornerRadius="10" Margin="0,0,0,12">
+                            <controls:GlassSegmentedControl Grid.Row="0" Margin="0,0,0,12">
                                 <UniformGrid Rows="1">
                                     <RadioButton x:Name="TabVideo" Style="{StaticResource InspectorTab}" Tag="{x:Static ui:SymbolRegular.Video24}"
                                                  ToolTip="{DynamicResource EditorTabVideo}" IsChecked="True" Checked="InspectorTab_Checked"/>
@@ -300,23 +294,24 @@
                                     <RadioButton x:Name="TabExport" Style="{StaticResource InspectorTab}" Tag="{x:Static ui:SymbolRegular.ArrowUpload24}"
                                                  ToolTip="{DynamicResource EditorExport}" Checked="InspectorTab_Checked"/>
                                 </UniformGrid>
-                            </Border>
+                            </controls:GlassSegmentedControl>
 
                             <!-- Tab views -->
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <Grid>
+                            <!-- 6 px wider than the column, its content back in by 6: room for the segment lens, which reaches past its track -->
+                            <ScrollViewer Grid.Row="1" Margin="-6,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <Grid Margin="6,0">
                                     <!-- 🎥 VIDEO -->
                                     <Border x:Name="InspectorVideo" Visibility="Visible" Background="Transparent"><StackPanel>
                                         <TextBlock Style="{StaticResource Header}" Text="{DynamicResource EditorCropHeader}"/>
                                         <Border Style="{StaticResource GlassGroup}" Margin="0,0,0,12">
-                                            <Border Style="{StaticResource GlassSegmentTrack}" Margin="8">
+                                            <controls:GlassSegmentedControl Margin="8">
                                                 <UniformGrid Rows="1">
-                                                    <RadioButton x:Name="RadCropOriginal" Style="{StaticResource GlassSegment}" Content="{DynamicResource EditorCropOriginal}" Tag="Original" IsChecked="True" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
-                                                    <RadioButton x:Name="RadCrop916" Style="{StaticResource GlassSegment}" Content="9:16" Tag="9:16" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
-                                                    <RadioButton x:Name="RadCrop169" Style="{StaticResource GlassSegment}" Content="16:9" Tag="16:9" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
-                                                    <RadioButton x:Name="RadCrop11" Style="{StaticResource GlassSegment}" Content="1:1" Tag="1:1" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadCropOriginal" Style="{StaticResource GlassSegmentItem}" Content="{DynamicResource EditorCropOriginal}" Tag="Original" IsChecked="True" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadCrop916" Style="{StaticResource GlassSegmentItem}" Content="9:16" Tag="9:16" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadCrop169" Style="{StaticResource GlassSegmentItem}" Content="16:9" Tag="16:9" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadCrop11" Style="{StaticResource GlassSegmentItem}" Content="1:1" Tag="1:1" GroupName="CropRatio" Click="CropRatio_Click" IsEnabled="False"/>
                                                 </UniformGrid>
-                                            </Border>
+                                            </controls:GlassSegmentedControl>
                                         </Border>
 
                                         <TextBlock Style="{StaticResource Header}" Text="{DynamicResource EditorTransformHeader}"/>
@@ -349,14 +344,14 @@
                                     <Border x:Name="InspectorAudio" Visibility="Collapsed" Background="Transparent"><StackPanel>
                                         <TextBlock Style="{StaticResource Header}" Text="{DynamicResource EditorPlaybackSpeed}"/>
                                         <Border Style="{StaticResource GlassGroup}" Margin="0,0,0,12">
-                                            <Border Style="{StaticResource GlassSegmentTrack}" Margin="8">
+                                            <controls:GlassSegmentedControl Margin="8">
                                                 <UniformGrid Rows="1">
-                                                    <RadioButton x:Name="RadSpeed05" Style="{StaticResource GlassSegment}" Content="0.5x" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
-                                                    <RadioButton x:Name="RadSpeed10" Style="{StaticResource GlassSegment}" Content="1.0x" IsChecked="True" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
-                                                    <RadioButton x:Name="RadSpeed15" Style="{StaticResource GlassSegment}" Content="1.5x" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
-                                                    <RadioButton x:Name="RadSpeed20" Style="{StaticResource GlassSegment}" Content="2.0x" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadSpeed05" Style="{StaticResource GlassSegmentItem}" Content="0.5x" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadSpeed10" Style="{StaticResource GlassSegmentItem}" Content="1.0x" IsChecked="True" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadSpeed15" Style="{StaticResource GlassSegmentItem}" Content="1.5x" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
+                                                    <RadioButton x:Name="RadSpeed20" Style="{StaticResource GlassSegmentItem}" Content="2.0x" GroupName="PlaybackSpeed" Click="Speed_Click" IsEnabled="False"/>
                                                 </UniformGrid>
-                                            </Border>
+                                            </controls:GlassSegmentedControl>
                                         </Border>
 
                                         <TextBlock Style="{StaticResource Header}" Text="{DynamicResource EditorVolume}"/>

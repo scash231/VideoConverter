@@ -181,6 +181,18 @@ public class LiquidGlassPanel : Grid
         set => SetValue(TextShadowProperty, value);
     }
 
+    public static readonly DependencyProperty OpaqueBaseProperty = DependencyProperty.Register(
+        nameof(OpaqueBase), typeof(bool), typeof(LiquidGlassPanel),
+        new PropertyMetadata(true, (d, e) => ((LiquidGlassPanel)d)._base.Visibility = (bool)e.NewValue ? Visibility.Visible : Visibility.Collapsed));
+
+    /// <summary>The window colour under the backdrop (on by default), for a backdrop with see-through parts. Off for a
+    /// small lens over a see-through source on another glass (GlassSegmentedControl): what is really there shows through.</summary>
+    public bool OpaqueBase
+    {
+        get => (bool)GetValue(OpaqueBaseProperty);
+        set => SetValue(OpaqueBaseProperty, value);
+    }
+
     public static readonly DependencyProperty AdaptiveContrastProperty = DependencyProperty.Register(
         nameof(AdaptiveContrast), typeof(bool), typeof(LiquidGlassPanel),
         new PropertyMetadata(true, (d, _) => ((LiquidGlassPanel)d).Rebuild()));

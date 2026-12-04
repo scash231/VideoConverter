@@ -597,7 +597,7 @@ public static class GlassTuning
                 ShadowOpacity = 0.12,
             }),
         // glisse's segmented control lens: clear, so the labels stay sharp, bent only in a narrow band at the rim.
-        [GlassSurfaces.SegmentLens] = new("Main window Upload / Download thumb while it is held or moving",
+        [GlassSurfaces.SegmentLens] = new("Segmented control thumb (main window Upload / Download, Editor) while it is held or moving",
             () => new GlassParams
             {
                 CornerRadius = 200,
