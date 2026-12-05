@@ -60,11 +60,30 @@ $release = $whatsNew.versions | ForEach-Object { $_.releases } | Where-Object { 
 if (-not $release) { Write-Host "No notes for $version in whatsnew.json (What's New and More Info won't list it)" -ForegroundColor Yellow }
 
 $wranglerDir = if (Test-Path $WebsiteDir) { (Resolve-Path $WebsiteDir).Path } else { $root }
-function Put([string]$key, [string]$file, [string]$type) {
-    Write-Host "  -> $Bucket/$Prefix/$key" -ForegroundColor Cyan
+# -Gzip: stored gzipped with content-encoding gzip (about 60% smaller). The setup's HttpClient unpacks it on the fly
+# (AutomaticDecompression) and Cloudflare unpacks it for clients that don't ask for gzip, so sizes and SHA-256 in the
+# manifests stay those of the real file. Only for the versioned files: VideoConverterSetup.exe is opened in browsers.
+function Put([string]$key, [string]$file, [string]$type, [switch]$Gzip) {
+    Write-Host "  -> $Bucket/$Prefix/$key$(if ($Gzip) { ' (gzip)' })" -ForegroundColor Cyan
+    $send = $file
+    $extra = @()
+    if ($Gzip) {
+        $send = Join-Path ([IO.Path]::GetTempPath()) ("vc-" + [guid]::NewGuid().ToString("N") + ".gz")
+        $in = [IO.File]::OpenRead($file)
+        $out = [IO.File]::Create($send)
+        try {
+            $gz = New-Object IO.Compression.GZipStream($out, [IO.Compression.CompressionLevel]::Optimal)
+            try { $in.CopyTo($gz) } finally { $gz.Dispose() }
+        }
+        finally { $in.Dispose(); $out.Dispose() }
+        $extra = @("--content-encoding", "gzip")
+    }
     Push-Location $wranglerDir
-    try { & npx wrangler r2 object put "$Bucket/$Prefix/$key" --file "$file" --content-type $type --remote }
-    finally { Pop-Location }
+    try { & npx wrangler r2 object put "$Bucket/$Prefix/$key" --file "$send" --content-type $type @extra --remote }
+    finally {
+        Pop-Location
+        if ($Gzip) { Remove-Item $send -ErrorAction SilentlyContinue }
+    }
     if ($LASTEXITCODE) { throw "Upload of $key failed" }
 }
 
@@ -201,7 +220,7 @@ Get-ChildItem $dist -Recurse -File | ForEach-Object {
 if ($Upload) {
     Write-Host ""
     Write-Host "Uploading to R2..." -ForegroundColor Cyan
-    foreach ($f in $files) { Put $f.path (Join-Path $dist $f.path) "application/vnd.microsoft.portable-executable" }
+    foreach ($f in $files) { Put $f.path (Join-Path $dist $f.path) "application/vnd.microsoft.portable-executable" -Gzip }
     Put "VideoConverterSetup.exe" (Join-Path $dist "VideoConverterSetup.exe") "application/vnd.microsoft.portable-executable"
     Put "VideoConverter-Legacy-Python.zip" $legacyZip "application/zip"
     Put "whatsnew.json" (Join-Path $dist "whatsnew.json") "application/json"
