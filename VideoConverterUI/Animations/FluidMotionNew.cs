@@ -872,6 +872,64 @@ public static class FluidMotion
         fill.BeginAnimation(FrameworkElement.WidthProperty, da);
     }
 
+    // ═══ Colour fades ═══
+
+    // The fade currently running on each colour property, so a new one can take it over.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, AnimationClock>> ColorFades = new();
+
+    /// <summary>True while <see cref="FadeColor"/> is still moving <paramref name="dp"/> of <paramref name="target"/>.</summary>
+    public static bool IsFadingColor(DependencyObject target, DependencyProperty dp)
+        => ColorFades.TryGetValue(target, out var map) && map.TryGetValue(dp, out var clock)
+           && clock.CurrentState == ClockState.Active;
+
+    /// <summary>
+    /// Fades a colour property (a brush's, a gradient stop's) to <paramref name="to"/>, from <paramref name="from"/> or
+    /// from wherever it is right now, so an interrupted fade turns around without a jump. The property's own value
+    /// becomes <paramref name="to"/> at once and the fade only lies over it (it lets go when it arrives), so nothing
+    /// is left held. <paramref name="done"/> runs once it has arrived, unless another fade took the property over.
+    /// </summary>
+    public static void FadeColor(Animatable target, DependencyProperty dp, Color to, Color? from = null, Action? done = null)
+    {
+        var start = from ?? (Color)target.GetValue(dp);
+        var map = ColorFades.GetOrCreateValue(target);
+        map.TryGetValue(dp, out var previous);
+        target.SetValue(dp, to);
+        if (AnimationsDisabled || start == to)
+        {
+            map.Remove(dp);
+            target.ApplyAnimationClock(dp, null);
+            previous?.Controller?.Stop();
+            done?.Invoke();
+            return;
+        }
+
+        ColorAnimation anim;
+        if (Liquid.IsActive)
+        {
+            anim = Liquid.ColorFade(start, to);
+        }
+        else
+        {
+            double ms = GetMotionMode() == "Reduced" ? 240 : 480 * SpeedFor(Preset);
+            anim = new ColorAnimation(start, to, TimeSpan.FromMilliseconds(ms))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+            };
+        }
+        anim.FillBehavior = FillBehavior.Stop;
+        anim.Freeze();
+        var clock = anim.CreateClock();
+        map[dp] = clock;
+        clock.Completed += (_, _) =>
+        {
+            if (!map.TryGetValue(dp, out var current) || !ReferenceEquals(current, clock)) return; // taken over meanwhile
+            map.Remove(dp);
+            done?.Invoke();
+        };
+        target.ApplyAnimationClock(dp, clock, HandoffBehavior.SnapshotAndReplace);
+        previous?.Controller?.Stop();
+    }
+
     /// <summary>
     /// Starts a continuous, ambient breathing glow pulse animation on a progress bar element.
     /// Uses an attached or created DropShadowEffect with smooth sine breathing.

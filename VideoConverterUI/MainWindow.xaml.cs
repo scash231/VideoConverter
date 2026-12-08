@@ -105,7 +105,7 @@ public partial class MainWindow : Window
         {
             Background = Brushes.Transparent;
         }
-        RefreshDominantColorVisuals();
+        RefreshDominantColorVisuals(_fadeDominant);
         if (ThemeService.Current.DisableThumbnailCard)
             BorderMeta.Visibility = Visibility.Collapsed;
         else if (_meta != null)
@@ -1363,7 +1363,7 @@ public partial class MainWindow : Window
         {
             ImgThumbnail.Source = null;
             TxtMetaThumbFallback.Visibility = Visibility.Visible;
-            ResetThumbBackground();
+            ResetThumbBackground(fade: true);
             return;
         }
 
@@ -1394,7 +1394,7 @@ public partial class MainWindow : Window
         {
             ImgThumbnail.Source = null;
             TxtMetaThumbFallback.Visibility = Visibility.Visible;
-            ResetThumbBackground();
+            ResetThumbBackground(fade: true);
         }
     }
 
@@ -1541,19 +1541,54 @@ public partial class MainWindow : Window
         return copy;
     }
 
-    private void RefreshDominantColorVisuals()
+    // The thumbnail colour's brushes (the card's tint, the letterbox colour, the window's glow). They stay the same
+    // objects while a colour is shown, so a new colour, or none, fades from the one there (FluidMotion.FadeColor).
+    private LinearGradientBrush? _metaTint;
+    private SolidColorBrush? _thumbBg;
+    private RadialGradientBrush? _windowGlow;
+
+    // True while a new thumbnail's colour is being applied: the theme re-apply it causes fades instead of cutting.
+    private bool _fadeDominant;
+
+    /// <summary>A theme brush's colour without any fade running on it (where it is heading).</summary>
+    private static Color BaseColorOf(object? resource, Color fallback)
+        => resource is SolidColorBrush b ? (Color)b.GetAnimationBaseValue(SolidColorBrush.ColorProperty) : fallback;
+
+    private static Color Transparent(Color c) => Color.FromArgb(0, c.R, c.G, c.B);
+
+    /// <summary>A callback for two fades that runs <paramref name="action"/> once both have arrived (never, if either
+    /// was taken over by a new colour).</summary>
+    private static Action AfterBoth(Action action)
+    {
+        int left = 2;
+        return () => { if (--left == 0) action(); };
+    }
+
+    /// <summary>Sets a colour, fading to it when asked or when a fade on it is already under way (it then turns
+    /// towards the new colour instead of jumping).</summary>
+    private static void SetTintColor(Animatable target, DependencyProperty dp, Color to, bool fade, Action? done = null)
+    {
+        if (fade || FluidMotion.IsFadingColor(target, dp))
+        {
+            FluidMotion.FadeColor(target, dp, to, done: done);
+            return;
+        }
+        target.SetValue(dp, to);
+        done?.Invoke();
+    }
+
+    private void RefreshDominantColorVisuals(bool fade = false)
     {
         var mode = ThemeService.Current?.GradientEffectMode ?? "thumbnail_only";
         if (mode == "none")
         {
-            ResetThumbBackground();
+            ResetThumbBackground(fade);
             return;
         }
 
         if (_lastDominantColor is Color color)
         {
-            var baseCardObj = FindResource("InputBg");
-            var baseCard = baseCardObj is SolidColorBrush scb ? scb.Color : Color.FromArgb(0x0A, 255, 255, 255);
+            var baseCard = BaseColorOf(TryFindResource("InputBg"), Color.FromArgb(0x0A, 255, 255, 255));
             byte cardAlpha = baseCard.A;
 
             // Gradient: subtle dominant tint at top fading to base InputBg at bottom while preserving glass material transparency
@@ -1566,17 +1601,23 @@ public partial class MainWindow : Window
 
             DevLog($"Card tint calculated: {cardTint}, Base card: {baseCard}");
 
-            var gradient = new LinearGradientBrush
+            if (_metaTint == null || !ReferenceEquals(MetaTint.Background, _metaTint))
             {
-                StartPoint = new Point(0.5, 0),
-                EndPoint = new Point(0.5, 1),
-                GradientStops = new GradientStopCollection
+                // Fades in from nothing: the same colours, transparent.
+                _metaTint = new LinearGradientBrush
                 {
-                    new GradientStop(cardTint, 0.0),
-                    new GradientStop(baseCard, 1.0)
-                }
-            };
-            MetaTint.Background = gradient;  // on the card's glass (its own background lies under the glass)
+                    StartPoint = new Point(0.5, 0),
+                    EndPoint = new Point(0.5, 1),
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Transparent(cardTint), 0.0),
+                        new GradientStop(Transparent(baseCard), 1.0)
+                    }
+                };
+                MetaTint.Background = _metaTint;  // on the card's glass (its own background lies under the glass)
+            }
+            SetTintColor(_metaTint.GradientStops[0], GradientStop.ColorProperty, cardTint, fade);
+            SetTintColor(_metaTint.GradientStops[1], GradientStop.ColorProperty, baseCard, fade);
 
             if (mode == "both")
             {
@@ -1588,7 +1629,7 @@ public partial class MainWindow : Window
                 }
 
                 RootBorder.UpdateLayout();
-                UpdateWindowGradient();
+                UpdateWindowGradient(fade);
 
                 if (wasCollapsed)
                 {
@@ -1597,7 +1638,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                ResetWindowBackground();
+                ResetWindowBackground(fade);
             }
 
             // Subtle tint for the thumbnail container (visible in letterbox gaps)
@@ -1608,11 +1649,18 @@ public partial class MainWindow : Window
                 (byte)(baseCard.G * (1 - b) + color.G * b),
                 (byte)(baseCard.B * (1 - b) + color.B * b));
 
-            ThumbBgBorder.Background = new SolidColorBrush(thumbBg);
+            if (_thumbBg == null || !ReferenceEquals(ThumbBgBorder.Background, _thumbBg))
+            {
+                // From the colour it has now (the theme's BgElevated).
+                var from = ThumbBgBorder.Background is SolidColorBrush current ? current.Color : thumbBg;
+                _thumbBg = new SolidColorBrush(from);
+                ThumbBgBorder.Background = _thumbBg;
+            }
+            SetTintColor(_thumbBg, SolidColorBrush.ColorProperty, thumbBg, fade);
         }
         else
         {
-            ResetThumbBackground();
+            ResetThumbBackground(fade);
         }
     }
 
@@ -1625,14 +1673,26 @@ public partial class MainWindow : Window
             DevLog($"Dominant color extracted: {color}");
             _lastDominantColor = color;
 
-            if (ThemeService.Current.AdaptiveThumbnailTheme)
+            // The theme re-apply below redraws the tint, glow and (with the adaptive theme) the theme's colours:
+            // fade them all from what is on screen instead of cutting over.
+            var themeColors = ThemeBrushColors();
+            _fadeDominant = true;
+            try
             {
-                ThemeService.Apply(CreateAdaptiveTheme(ThemeService.Current, color));
+                if (ThemeService.Current.AdaptiveThumbnailTheme)
+                {
+                    ThemeService.Apply(CreateAdaptiveTheme(ThemeService.Current, color));
+                }
+                else
+                {
+                    ThemeService.Apply(ThemeService.Current);
+                }
             }
-            else
+            finally
             {
-                ThemeService.Apply(ThemeService.Current);
+                _fadeDominant = false;
             }
+            FadeThemeBrushes(themeColors);
         }
         catch (Exception ex)
         {
@@ -1640,16 +1700,64 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ResetThumbBackground()
+    /// <summary>The colour every theme brush shows right now.</summary>
+    private static Dictionary<SolidColorBrush, Color> ThemeBrushColors()
     {
-        MetaTint.Background = null;
-        ThumbBgBorder.SetResourceReference(Border.BackgroundProperty, "BgElevated");
-
-        _lastDominantColor = null;
-        UpdateWindowGradient();
+        var colors = new Dictionary<SolidColorBrush, Color>();
+        foreach (var value in Application.Current.Resources.Values)
+            if (value is SolidColorBrush { IsFrozen: false } brush)
+                colors.TryAdd(brush, brush.Color);
+        return colors;
     }
 
-    private void UpdateWindowGradient()
+    /// <summary>Fades each theme brush whose colour a theme apply changed from what it showed before (<see cref="ThemeBrushColors"/>).</summary>
+    private static void FadeThemeBrushes(Dictionary<SolidColorBrush, Color> before)
+    {
+        foreach (var (brush, was) in before)
+        {
+            var now = (Color)brush.GetAnimationBaseValue(SolidColorBrush.ColorProperty);
+            if (now != was) FluidMotion.FadeColor(brush, SolidColorBrush.ColorProperty, now, from: was);
+        }
+    }
+
+    private void ResetThumbBackground(bool fade = false)
+    {
+        if (_metaTint != null && ReferenceEquals(MetaTint.Background, _metaTint))
+        {
+            var tint = _metaTint;
+            var top = tint.GradientStops[0];
+            var bottom = tint.GradientStops[1];
+            var done = AfterBoth(() =>
+            {
+                if (ReferenceEquals(MetaTint.Background, tint)) MetaTint.Background = null;
+            });
+            SetTintColor(top, GradientStop.ColorProperty, Transparent(top.Color), fade, done);
+            SetTintColor(bottom, GradientStop.ColorProperty, Transparent(bottom.Color), fade, done);
+        }
+        else
+        {
+            MetaTint.Background = null;
+        }
+
+        if (_thumbBg != null && ReferenceEquals(ThumbBgBorder.Background, _thumbBg))
+        {
+            var thumbBg = _thumbBg;
+            SetTintColor(thumbBg, SolidColorBrush.ColorProperty, BaseColorOf(TryFindResource("BgElevated"), thumbBg.Color), fade, done: () =>
+            {
+                if (ReferenceEquals(ThumbBgBorder.Background, thumbBg))
+                    ThumbBgBorder.SetResourceReference(Border.BackgroundProperty, "BgElevated");
+            });
+        }
+        else
+        {
+            ThumbBgBorder.SetResourceReference(Border.BackgroundProperty, "BgElevated");
+        }
+
+        _lastDominantColor = null;
+        UpdateWindowGradient(fade);
+    }
+
+    private void UpdateWindowGradient(bool fade = false)
     {
         var mode = ThemeService.Current?.GradientEffectMode ?? "thumbnail_only";
         if (mode == "both" && _lastDominantColor is Color color)
@@ -1680,8 +1788,7 @@ public partial class MainWindow : Window
             double radX = radiusPixels / w;
             double radY = radiusPixels / h;
 
-            var windowBgObj = FindResource("BgDeep");
-            var windowBg = windowBgObj is SolidColorBrush scbWin ? scbWin.Color : Color.FromArgb(0xE6, 20, 20, 22);
+            var windowBg = BaseColorOf(TryFindResource("BgDeep"), Color.FromArgb(0xE6, 20, 20, 22));
             byte bgAlpha = windowBg.A;
 
             const double aWin = 0.20;
@@ -1691,29 +1798,52 @@ public partial class MainWindow : Window
                 (byte)(windowBg.G * (1 - aWin) + color.G * aWin),
                 (byte)(windowBg.B * (1 - aWin) + color.B * aWin));
 
-            var winGradient = new RadialGradientBrush
+            if (_windowGlow == null || !ReferenceEquals(RootBorder.Background, _windowGlow))
             {
-                Center = new Point(relativeX, relativeY),
-                GradientOrigin = new Point(relativeX, relativeY),
-                RadiusX = radX,
-                RadiusY = radY,
-                GradientStops = new GradientStopCollection
+                // Starts as the plain background it replaces (both stops its colour), then the glow fades in.
+                var from = RootBorder.Background is SolidColorBrush plain ? plain.Color : windowBg;
+                _windowGlow = new RadialGradientBrush
                 {
-                    new GradientStop(windowTint, 0.0),
-                    new GradientStop(windowBg, 1.0)
-                }
-            };
-            RootBorder.Background = winGradient;
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(from, 0.0),
+                        new GradientStop(from, 1.0)
+                    }
+                };
+                RootBorder.Background = _windowGlow;
+            }
+            _windowGlow.Center = _windowGlow.GradientOrigin = new Point(relativeX, relativeY);
+            _windowGlow.RadiusX = radX;
+            _windowGlow.RadiusY = radY;
+            SetTintColor(_windowGlow.GradientStops[0], GradientStop.ColorProperty, windowTint, fade);
+            SetTintColor(_windowGlow.GradientStops[1], GradientStop.ColorProperty, windowBg, fade);
         }
         else
         {
-            ResetWindowBackground();
+            ResetWindowBackground(fade);
         }
     }
 
-    /// <summary>Back to the theme's own window background, as in the XAML. RootBorder is a SquircleBorder: its
-    /// Background is SquircleBorder's own property, so Border.BackgroundProperty would set nothing.</summary>
-    private void ResetWindowBackground() => RootBorder.SetResourceReference(SquircleBorder.BackgroundProperty, "BgGrad");
+    /// <summary>Back to the theme's own window background, as in the XAML (fading the glow out into it first when asked).
+    /// RootBorder is a SquircleBorder: its Background is SquircleBorder's own property, so Border.BackgroundProperty
+    /// would set nothing.</summary>
+    private void ResetWindowBackground(bool fade = false)
+    {
+        if (_windowGlow != null && ReferenceEquals(RootBorder.Background, _windowGlow))
+        {
+            var glow = _windowGlow;
+            var bg = BaseColorOf(TryFindResource("BgDeep"), glow.GradientStops[1].Color);
+            var done = AfterBoth(() =>
+            {
+                if (ReferenceEquals(RootBorder.Background, glow))
+                    RootBorder.SetResourceReference(SquircleBorder.BackgroundProperty, "BgGrad");
+            });
+            SetTintColor(glow.GradientStops[0], GradientStop.ColorProperty, bg, fade, done);
+            SetTintColor(glow.GradientStops[1], GradientStop.ColorProperty, bg, fade, done);
+            return;
+        }
+        RootBorder.SetResourceReference(SquircleBorder.BackgroundProperty, "BgGrad");
+    }
 
     private static Color Tint(Color baseColor, Color tintColor, double ratio)
     {
@@ -2563,7 +2693,7 @@ public partial class MainWindow : Window
         _meta = null;
         ImgThumbnail.Source = null;
         TxtMetaThumbFallback.Visibility = Visibility.Visible;
-        ResetThumbBackground();
+        ResetThumbBackground(fade: true);
         BorderDurationBadge.Visibility = Visibility.Collapsed;
         TxtMetaAlbum.Visibility = Visibility.Collapsed;
         TagsList.ItemsSource = null;

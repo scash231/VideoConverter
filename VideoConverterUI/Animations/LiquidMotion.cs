@@ -325,6 +325,24 @@ public static class Liquid
         return clock;
     }
 
+    /// <summary>
+    /// A colour fade on a smooth spring (<see cref="Spring.Glide"/> unless given): it lasts as long as the spring takes
+    /// to settle and eases the way the spring moves. Used by <see cref="FluidMotion.FadeColor"/>.
+    /// </summary>
+    public static ColorAnimation ColorFade(Color from, Color to, Spring? spring = null)
+    {
+        var curve = new SpringCurve(spring ?? Spring.Glide, 1, 0);
+        double seconds = curve.SettleTime(0.004);
+        return new ColorAnimation(from, to, TimeSpan.FromSeconds(seconds)) { EasingFunction = new CurveEase(curve, seconds) };
+    }
+
+    /// <summary>Eases along a spring's path from 1 away to rest: 0 → 1 over <c>seconds</c>.</summary>
+    private sealed class CurveEase(SpringCurve curve, double seconds) : IEasingFunction
+    {
+        public double Ease(double normalizedTime)
+            => normalizedTime >= 1 ? 1 : 1 - curve.Offset(normalizedTime * seconds);
+    }
+
     // ═══ Shapes ═══
 
     /// <summary>
