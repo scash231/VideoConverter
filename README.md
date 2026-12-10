@@ -8,7 +8,7 @@ A Windows desktop app for downloading video and audio from YouTube, YouTube Musi
 
 ## Download
 
-Get **[VideoConverterSetup.exe]([https://scash.uk/vc](https://github.com/scash231/VideoConverter/releases/download/27H1/VideoConverterSetup.exe))** and run it.
+Get **[VideoConverterSetup.exe]((https://github.com/scash231/VideoConverter/releases/download/27H1/VideoConverterSetup.exe))** and run it.
 
 Setup installs the app for your Windows user and fetches what it needs, including FFmpeg and yt-dlp. It only asks for administrator rights if the .NET runtime has to be installed. Run it again to reinstall, or update from inside the app under Settings > General > Software Update.
 
@@ -25,7 +25,7 @@ Requires Windows 10 version 1903 or later, or Windows 11 (64-bit).
 - **Fingerprinting:** optionally re-encode a video or rewrite its metadata
 - **Cloud:** send finished files to Google Drive, Dropbox, OneDrive or a Discord webhook
 - **YouTube upload:** publish directly with your own Google API credentials
-- **Languages:** English, German and Russian
+- **Languages:** English, German and Russian(partial support)
 
 ## Screenshots
 
@@ -56,11 +56,7 @@ Subtitles also need Python with the packages from `backend/requirements.txt`.
 
 | Path | Contents |
 | --- | --- |
-| `VideoConverterUI/` | The WPF app (C#) |
+| `VideoConverterUI/` | The app (C#) |
 | `backend-ferrite/` | Ferrite download engine (Rust) |
-| `backend/` | Subtitle generation and the legacy Python engine |
-| `VideoConverterSetup/` | Web installer |
-
-## Legal
-
-Only download content you own or have permission to use, and follow the terms of the platform it comes from.
+| `backend/` | Subtitle generation (requires legacy backend) |
+| `VideoConverterSetup/` | installer |
